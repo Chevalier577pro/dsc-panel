@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>dsc — panel</title>
+<style>
+  :root {
+    --bg: #0b0d10;
+    --card: #14171c;
+    --card-2: #1a1e25;
+    --line: #262b34;
+    --text: #e6e9ef;
+    --muted: #8b93a1;
+    --accent: #5865f2;
+    --ok: #3ba55d;
+    --warn: #d4a72c;
+    --bad: #ed4245;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: radial-gradient(1200px 600px at 20% -10%, #1b2030 0%, var(--bg) 55%);
+    color: var(--text);
+    font: 15px/1.5 "Segoe UI", system-ui, -apple-system, sans-serif;
+  }
+  .wrap { max-width: 900px; margin: 0 auto; padding: 32px 20px 64px; }
+  header { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  h1 { font-size: 22px; margin: 0; letter-spacing: .2px; }
+  h1 span { color: var(--accent); }
+  .pill {
+    margin-left: auto;
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 7px 14px; border-radius: 999px;
+    background: var(--card-2); border: 1px solid var(--line);
+    font-size: 13px; color: var(--muted);
+  }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
+  .dot.ok { background: var(--ok); box-shadow: 0 0 10px var(--ok); }
+  .dot.warn { background: var(--warn); }
+  .dot.bad { background: var(--bad); box-shadow: 0 0 10px var(--bad); }
+  .dot.run { background: var(--accent); box-shadow: 0 0 10px var(--accent); animation: pulse 1.6s infinite; }
+  @keyframes pulse { 50% { opacity: .35; } }
+
+  .card {
+    margin-top: 18px; padding: 20px;
+    background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+  }
+  .card h2 {
+    margin: 0 0 14px; font-size: 12px; letter-spacing: 1.4px;
+    text-transform: uppercase; color: var(--muted); font-weight: 600;
+  }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  input, textarea, button {
+    font: inherit; color: var(--text);
+    background: var(--card-2); border: 1px solid var(--line);
+    border-radius: 9px; padding: 10px 12px; outline: none;
+  }
+  input:focus, textarea:focus { border-color: var(--accent); }
+  input { flex: 1 1 200px; min-width: 0; }
+  textarea { width: 100%; min-height: 70px; resize: vertical; font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
+  button { cursor: pointer; transition: .15s; font-weight: 600; }
+  button:hover { border-color: var(--accent); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.primary:hover { filter: brightness(1.1); }
+  button.danger { color: var(--bad); }
+  button.danger:hover { border-color: var(--bad); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+  label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; letter-spacing: .3px; }
+  .meta { color: var(--muted); font-size: 13px; }
+  .meta b { color: var(--text); font-weight: 600; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .msg { margin-top: 12px; font-size: 13px; min-height: 18px; color: var(--muted); }
+  .msg.ok { color: var(--ok); }
+  .msg.bad { color: var(--bad); }
+  .mono { font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
+  .hint { font-size: 12px; color: var(--muted); margin-top: 10px; }
+  .sep { height: 1px; background: var(--line); margin: 16px 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>dsc <span>/ panel</span></h1>
+    <div class="pill"><span id="dot" class="dot"></span><span id="state">hors ligne</span></div>
+  </header>
+
+  <section class="card">
+    <h2>Accès</h2>
+    <div class="row">
+      <input id="token" type="password" placeholder="token GitHub (repo + workflow)" autocomplete="off">
+      <button id="saveToken" class="primary">Enregistrer</button>
+      <button id="forget" class="danger">Oublier</button>
+    </div>
+    <div class="hint">Le token reste dans ce navigateur (localStorage) et n'est envoyé qu'à api.github.com.</div>
+    <div id="tokenMsg" class="msg"></div>
+  </section>
+
+  <section class="card">
+    <h2>État</h2>
+    <div class="meta" id="runInfo">aucun run chargé</div>
+    <div class="sep"></div>
+    <div class="row">
+      <button id="start" class="primary">Démarrer</button>
+      <button id="stop" class="danger">Arrêter</button>
+      <button id="refresh">Rafraîchir</button>
+      <a id="runLink" href="https://github.com/Chevalier577pro/dsc/actions" target="_blank" rel="noopener">ouvrir Actions ↗</a>
+    </div>
+    <div id="runMsg" class="msg"></div>
+  </section>
+
+  <section class="card">
+    <h2>Configuration</h2>
+    <div class="grid">
+      <div>
+        <label>salon texte</label>
+        <input id="SPAM_CHANNEL" placeholder="id du salon">
+      </div>
+      <div>
+        <label>délai (secondes)</label>
+        <input id="SPAM_DELAY" placeholder="1.0">
+      </div>
+      <div>
+        <label>nombre (0 = infini)</label>
+        <input id="SPAM_COUNT" placeholder="0">
+      </div>
+      <div>
+        <label>serveur vocal</label>
+        <input id="AFK_GUILD" placeholder="id du serveur">
+      </div>
+      <div>
+        <label>salon vocal</label>
+        <input id="AFK_CHANNEL" placeholder="id du salon vocal">
+      </div>
+    </div>
+    <div style="margin-top:12px">
+      <label>message</label>
+      <textarea id="SPAM_MESSAGE" placeholder="texte répété"></textarea>
+    </div>
+    <div class="row" style="margin-top:14px">
+      <button id="saveCfg" class="primary">Enregistrer la config</button>
+      <button id="loadCfg">Recharger</button>
+    </div>
+    <div id="cfgMsg" class="msg"></div>
+  </section>
+</div>
+
+<script>
+const OWNER = "Chevalier577pro";
+const REPO = "dsc";
+const WORKFLOW = "keepalive.yml";
+const API = "https://api.github.com";
+const LS_KEY = "dsc_panel_token";
+const FIELDS = ["SPAM_CHANNEL", "SPAM_MESSAGE", "SPAM_DELAY", "SPAM_COUNT", "AFK_GUILD", "AFK_CHANNEL"];
+
+const $ = (id) => document.getElementById(id);
+let token = localStorage.getItem(LS_KEY) || "";
+let timer = null;
+
+function setState(text, kind) {
+  $("state").textContent = text;
+  $("dot").className = "dot" + (kind ? " " + kind : "");
+}
+
+function say(el, text, kind) {
+  const node = $(el);
+  node.textContent = text || "";
+  node.className = "msg" + (kind ? " " + kind : "");
+}
+
+async function gh(path, options = {}) {
+  if (!token) throw new Error("token manquant");
+  const res = await fetch(API + path, {
+    ...options,
+    headers: {
+      "Authorization": "token " + token,
+      "Accept": "application/vnd.github+json",
+      "X-GitHub-Api-Version": "2022-11-28",
+      ...(options.body ? { "Content-Type": "application/json" } : {}),
+    },
+  });
+  if (res.status === 204) return null;
+  const data = await res.json().catch(() => null);
+  if (!res.ok) throw new Error((data && data.message) || ("HTTP " + res.status));
+  return data;
+}
+
+function when(iso) {
+  if (!iso) return "—";
+  const date = new Date(iso);
+  return date.toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" });
+}
+
+async function refresh() {
+  if (!token) { setState("token requis", "warn"); return; }
+  try {
+    const data = await gh(`/repos/${OWNER}/${REPO}/actions/runs?per_page=1`);
+    const run = data.workflow_runs && data.workflow_runs[0];
+    if (!run) {
+      setState("aucun run", "warn");
+      $("runInfo").textContent = "aucun run pour l'instant";
+      return;
+    }
+    const live = run.status === "in_progress" || run.status === "queued";
+    setState(live ? (run.status === "queued" ? "en file" : "en cours") : (run.conclusion || run.status),
+             live ? "run" : (run.conclusion === "success" ? "ok" : run.conclusion === "cancelled" ? "warn" : "bad"));
+    $("runInfo").innerHTML =
+      `run <b>#${run.run_number}</b> — <b>${run.status}</b>` +
+      (run.conclusion ? ` / <b>${run.conclusion}</b>` : "") +
+      ` · lancé ${when(run.created_at)} · ${run.event}`;
+    $("runLink").href = run.html_url;
+  } catch (err) {
+    setState("erreur", "bad");
+    say("runMsg", err.message, "bad");
+  }
+}
+
+async function start() {
+  if (!token) { say("runMsg", "enregistre d'abord un token", "bad"); return; }
+  try {
+    await gh(`/repos/${OWNER}/${REPO}/actions/workflows/${WORKFLOW}/dispatches`, {
+      method: "POST",
+      body: JSON.stringify({ ref: "main" }),
+    });
+    say("runMsg", "démarrage demandé", "ok");
+    setTimeout(refresh, 2500);
+  } catch (err) {
+    say("runMsg", err.message, "bad");
+  }
+}
+
+async function stop() {
+  if (!token) { say("runMsg", "enregistre d'abord un token", "bad"); return; }
+  try {
+    let cancelled = 0;
+    for (const status of ["in_progress", "queued"]) {
+      const data = await gh(`/repos/${OWNER}/${REPO}/actions/runs?status=${status}&per_page=10`);
+      for (const run of data.workflow_runs || []) {
+        await gh(`/repos/${OWNER}/${REPO}/actions/runs/${run.id}/cancel`, { method: "POST" });
+        cancelled += 1;
+      }
+    }
+    say("runMsg", cancelled ? `${cancelled} run(s) annulé(s)` : "rien à arrêter", cancelled ? "ok" : "");
+    setTimeout(refresh, 2500);
+  } catch (err) {
+    say("runMsg", err.message, "bad");
+  }
+}
+
+async function loadConfig() {
+  if (!token) { say("cfgMsg", "enregistre d'abord un token", "bad"); return; }
+  try {
+    const data = await gh(`/repos/${OWNER}/${REPO}/actions/variables?per_page=100`);
+    const map = new Map((data.variables || []).map((v) => [v.name, v.value]));
+    for (const name of FIELDS) {
+      $(name).value = map.get(name) || "";
+    }
+    say("cfgMsg", "config chargée", "ok");
+  } catch (err) {
+    say("cfgMsg", err.message, "bad");
+  }
+}
+
+async function saveConfig() {
+  if (!token) { say("cfgMsg", "enregistre d'abord un token", "bad"); return; }
+  try {
+    const data = await gh(`/repos/${OWNER}/${REPO}/actions/variables?per_page=100`);
+    const existing = new Set((data.variables || []).map((v) => v.name));
+    for (const name of FIELDS) {
+      const value = $(name).value;
+      if (existing.has(name)) {
+        await gh(`/repos/${OWNER}/${REPO}/actions/variables/${name}`, {
+          method: "PATCH",
+          body: JSON.stringify({ name, value }),
+        });
+      } else {
+        await gh(`/repos/${OWNER}/${REPO}/actions/variables`, {
+          method: "POST",
+          body: JSON.stringify({ name, value }),
+        });
+      }
+    }
+    say("cfgMsg", "config enregistrée — le prochain run l'utilise", "ok");
+  } catch (err) {
+    say("cfgMsg", err.message, "bad");
+  }
+}
+
+async function verifyToken() {
+  if (!token) { say("tokenMsg", "aucun token", "bad"); return; }
+  try {
+    const user = await gh("/user");
+    say("tokenMsg", `connecté en ${user.login}`, "ok");
+    await refresh();
+    await loadConfig();
+  } catch (err) {
+    say("tokenMsg", err.message, "bad");
+    setState("token refusé", "bad");
+  }
+}
+
+$("saveToken").onclick = () => {
+  token = $("token").value.trim();
+  if (!token) { say("tokenMsg", "vide", "bad"); return; }
+  localStorage.setItem(LS_KEY, token);
+  verifyToken();
+};
+
+$("forget").onclick = () => {
+  localStorage.removeItem(LS_KEY);
+  token = "";
+  $("token").value = "";
+  setState("hors ligne", "");
+  say("tokenMsg", "token oublié", "");
+};
+
+$("start").onclick = start;
+$("stop").onclick = stop;
+$("refresh").onclick = refresh;
+$("loadCfg").onclick = loadConfig;
+$("saveCfg").onclick = saveConfig;
+
+if (token) {
+  $("token").value = token;
+  verifyToken();
+} else {
+  setState("hors ligne", "");
+}
+
+timer = setInterval(() => {
+  if (token && document.visibilityState === "visible") refresh();
+}, 30000);
+</script>
+</body>
+</html>
