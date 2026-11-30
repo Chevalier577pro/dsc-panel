@@ -77,6 +77,8 @@
   .msg.ok { color: var(--ok); }
   .msg.bad { color: var(--bad); }
   .mono { font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
+  .switch { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text); margin: 0; cursor: pointer; }
+  .switch input { width: 16px; height: 16px; flex: 0 0 auto; accent-color: var(--accent); }
   .hint { font-size: 12px; color: var(--muted); margin-top: 10px; }
   .sep { height: 1px; background: var(--line); margin: 16px 0; }
 </style>
@@ -135,6 +137,10 @@
         <label>salon vocal</label>
         <input id="AFK_CHANNEL" placeholder="id du salon vocal">
       </div>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <label class="switch"><input type="checkbox" id="AFK_MUTE"> muet</label>
+      <label class="switch"><input type="checkbox" id="AFK_DEAF"> sourd</label>
     </div>
     <div style="margin-top:12px">
       <label>message</label>
@@ -258,6 +264,8 @@ async function loadConfig() {
     for (const name of FIELDS) {
       $(name).value = map.get(name) || "";
     }
+    $("AFK_MUTE").checked = (map.get("AFK_MUTE") || "0") === "1";
+    $("AFK_DEAF").checked = (map.get("AFK_DEAF") || "0") === "1";
     say("cfgMsg", "config chargée", "ok");
   } catch (err) {
     say("cfgMsg", err.message, "bad");
@@ -269,8 +277,11 @@ async function saveConfig() {
   try {
     const data = await gh(`/repos/${OWNER}/${REPO}/actions/variables?per_page=100`);
     const existing = new Set((data.variables || []).map((v) => v.name));
-    for (const name of FIELDS) {
-      const value = $(name).value;
+    const values = {};
+    for (const name of FIELDS) values[name] = $(name).value;
+    values.AFK_MUTE = $("AFK_MUTE").checked ? "1" : "0";
+    values.AFK_DEAF = $("AFK_DEAF").checked ? "1" : "0";
+    for (const [name, value] of Object.entries(values)) {
       if (existing.has(name)) {
         await gh(`/repos/${OWNER}/${REPO}/actions/variables/${name}`, {
           method: "PATCH",
