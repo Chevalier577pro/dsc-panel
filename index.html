@@ -59,6 +59,7 @@
   }
   input:focus, textarea:focus { border-color: var(--accent); }
   input { flex: 1 1 200px; min-width: 0; }
+  input:disabled, textarea:disabled { opacity: .55; cursor: not-allowed; }
   textarea { width: 100%; min-height: 70px; resize: vertical; font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
   button { cursor: pointer; transition: .15s; font-weight: 600; }
   button:hover { border-color: var(--accent); }
@@ -81,6 +82,10 @@
   .switch input { width: 16px; height: 16px; flex: 0 0 auto; accent-color: var(--accent); }
   .hint { font-size: 12px; color: var(--muted); margin-top: 10px; }
   .sep { height: 1px; background: var(--line); margin: 16px 0; }
+  .group { transition: opacity .15s; }
+  .group.off { opacity: .55; }
+  .group-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+  .group-head .meta { margin-left: auto; }
 </style>
 </head>
 <body>
@@ -116,37 +121,75 @@
 
   <section class="card">
     <h2>Configuration</h2>
-    <div class="grid">
-      <div>
-        <label>salon texte</label>
-        <input id="SPAM_CHANNEL" placeholder="id du salon">
+
+    <div id="spamGroup" class="group">
+      <div class="group-head">
+        <label class="switch"><input type="checkbox" id="SPAM_ON"> <b>spam texte</b></label>
+        <span class="meta">salon ou message vide = désactivé</span>
       </div>
-      <div>
-        <label>délai (secondes)</label>
-        <input id="SPAM_DELAY" placeholder="1.0">
+      <div class="grid">
+        <div>
+          <label>salon texte</label>
+          <input id="SPAM_CHANNEL" data-group="spam" placeholder="id du salon">
+        </div>
+        <div>
+          <label>délai (secondes)</label>
+          <input id="SPAM_DELAY" data-group="spam" placeholder="1.0">
+        </div>
+        <div>
+          <label>nombre (0 = infini)</label>
+          <input id="SPAM_COUNT" data-group="spam" placeholder="0">
+        </div>
       </div>
-      <div>
-        <label>nombre (0 = infini)</label>
-        <input id="SPAM_COUNT" placeholder="0">
-      </div>
-      <div>
-        <label>serveur vocal</label>
-        <input id="AFK_GUILD" placeholder="id du serveur">
-      </div>
-      <div>
-        <label>salon vocal</label>
-        <input id="AFK_CHANNEL" placeholder="id du salon vocal">
+      <div style="margin-top:12px">
+        <label>message</label>
+        <textarea id="SPAM_MESSAGE" data-group="spam" placeholder="texte répété"></textarea>
       </div>
     </div>
-    <div class="row" style="margin-top:12px">
-      <label class="switch"><input type="checkbox" id="AFK_MUTE"> muet</label>
-      <label class="switch"><input type="checkbox" id="AFK_DEAF"> sourd</label>
+
+    <div class="sep"></div>
+
+    <div id="afkGroup" class="group">
+      <div class="group-head">
+        <label class="switch"><input type="checkbox" id="AFK_ON"> <b>afk vocal</b></label>
+        <span class="meta">serveur ou salon vide = désactivé</span>
+      </div>
+      <div class="grid">
+        <div>
+          <label>serveur</label>
+          <input id="AFK_GUILD" data-group="afk" placeholder="id du serveur">
+        </div>
+        <div>
+          <label>salon vocal</label>
+          <input id="AFK_CHANNEL" data-group="afk" placeholder="id du salon vocal">
+        </div>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <label class="switch"><input type="checkbox" id="AFK_MUTE" data-group="afk"> muet</label>
+        <label class="switch"><input type="checkbox" id="AFK_DEAF" data-group="afk"> sourd</label>
+      </div>
     </div>
-    <div style="margin-top:12px">
-      <label>message</label>
-      <textarea id="SPAM_MESSAGE" placeholder="texte répété"></textarea>
+
+    <div class="sep"></div>
+
+    <div id="streamRow" class="group">
+      <div class="group-head">
+        <label class="switch"><input type="checkbox" id="STREAM" data-group="afk"> <b>stream écran noir</b></label>
+        <span class="meta">nécessite l'afk vocal</span>
+      </div>
+      <div class="grid">
+        <div>
+          <label>nom affiché</label>
+          <input id="STREAM_NAME" data-group="stream" placeholder="Black Screen">
+        </div>
+        <div>
+          <label>url du stream</label>
+          <input id="STREAM_URL" data-group="stream" placeholder="https://www.twitch.tv/...">
+        </div>
+      </div>
     </div>
-    <div class="row" style="margin-top:14px">
+
+    <div class="row" style="margin-top:16px">
       <button id="saveCfg" class="primary">Enregistrer la config</button>
       <button id="loadCfg">Recharger</button>
     </div>
@@ -160,7 +203,7 @@ const REPO = "dsc";
 const WORKFLOW = "keepalive.yml";
 const API = "https://api.github.com";
 const LS_KEY = "dsc_panel_token";
-const FIELDS = ["SPAM_CHANNEL", "SPAM_MESSAGE", "SPAM_DELAY", "SPAM_COUNT", "AFK_GUILD", "AFK_CHANNEL"];
+const FIELDS = ["SPAM_CHANNEL", "SPAM_MESSAGE", "SPAM_DELAY", "SPAM_COUNT", "AFK_GUILD", "AFK_CHANNEL", "STREAM_NAME", "STREAM_URL"];
 
 const $ = (id) => document.getElementById(id);
 let token = localStorage.getItem(LS_KEY) || "";
@@ -200,6 +243,20 @@ function when(iso) {
   return date.toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" });
 }
 
+function applyLocks() {
+  const spamOn = $("SPAM_ON").checked;
+  const afkOn = $("AFK_ON").checked;
+  const streamOn = afkOn && $("STREAM").checked;
+
+  document.querySelectorAll('[data-group="spam"]').forEach((el) => { el.disabled = !spamOn; });
+  document.querySelectorAll('[data-group="afk"]').forEach((el) => { el.disabled = !afkOn; });
+  document.querySelectorAll('[data-group="stream"]').forEach((el) => { el.disabled = !streamOn; });
+
+  $("spamGroup").classList.toggle("off", !spamOn);
+  $("afkGroup").classList.toggle("off", !afkOn);
+  $("streamRow").classList.toggle("off", !streamOn);
+}
+
 async function refresh() {
   if (!token) { setState("token requis", "warn"); return; }
   try {
@@ -226,6 +283,10 @@ async function refresh() {
 
 async function start() {
   if (!token) { say("runMsg", "enregistre d'abord un token", "bad"); return; }
+  if (!$("SPAM_ON").checked && !$("AFK_ON").checked) {
+    say("runMsg", "active au moins un groupe avant de démarrer", "bad");
+    return;
+  }
   try {
     await gh(`/repos/${OWNER}/${REPO}/actions/workflows/${WORKFLOW}/dispatches`, {
       method: "POST",
@@ -266,6 +327,10 @@ async function loadConfig() {
     }
     $("AFK_MUTE").checked = (map.get("AFK_MUTE") || "0") === "1";
     $("AFK_DEAF").checked = (map.get("AFK_DEAF") || "0") === "1";
+    $("STREAM").checked = (map.get("STREAM") || "0") === "1";
+    $("SPAM_ON").checked = !!($("SPAM_CHANNEL").value.trim() && $("SPAM_MESSAGE").value.trim());
+    $("AFK_ON").checked = !!($("AFK_GUILD").value.trim() && $("AFK_CHANNEL").value.trim());
+    applyLocks();
     say("cfgMsg", "config chargée", "ok");
   } catch (err) {
     say("cfgMsg", err.message, "bad");
@@ -275,12 +340,39 @@ async function loadConfig() {
 async function saveConfig() {
   if (!token) { say("cfgMsg", "enregistre d'abord un token", "bad"); return; }
   try {
+    const notes = [];
+    let spamOn = $("SPAM_ON").checked;
+    let afkOn = $("AFK_ON").checked;
+
+    if (spamOn && (!($("SPAM_CHANNEL").value.trim()) || !($("SPAM_MESSAGE").value.trim()))) {
+      spamOn = false;
+      $("SPAM_ON").checked = false;
+      notes.push("spam désactivé — salon ou message vide");
+    }
+    if (afkOn && (!($("AFK_GUILD").value.trim()) || !($("AFK_CHANNEL").value.trim()))) {
+      afkOn = false;
+      $("AFK_ON").checked = false;
+      notes.push("afk désactivé — serveur ou salon vide");
+    }
+    applyLocks();
+
+    const streamOn = afkOn && $("STREAM").checked;
+    const values = {
+      SPAM_CHANNEL: spamOn ? $("SPAM_CHANNEL").value.trim() : "",
+      SPAM_MESSAGE: spamOn ? $("SPAM_MESSAGE").value : "",
+      SPAM_DELAY: spamOn ? $("SPAM_DELAY").value.trim() : "",
+      SPAM_COUNT: spamOn ? $("SPAM_COUNT").value.trim() : "",
+      AFK_GUILD: afkOn ? $("AFK_GUILD").value.trim() : "",
+      AFK_CHANNEL: afkOn ? $("AFK_CHANNEL").value.trim() : "",
+      AFK_MUTE: afkOn && $("AFK_MUTE").checked ? "1" : "0",
+      AFK_DEAF: afkOn && $("AFK_DEAF").checked ? "1" : "0",
+      STREAM: streamOn ? "1" : "0",
+      STREAM_NAME: streamOn ? $("STREAM_NAME").value.trim() : "",
+      STREAM_URL: streamOn ? $("STREAM_URL").value.trim() : "",
+    };
+
     const data = await gh(`/repos/${OWNER}/${REPO}/actions/variables?per_page=100`);
     const existing = new Set((data.variables || []).map((v) => v.name));
-    const values = {};
-    for (const name of FIELDS) values[name] = $(name).value;
-    values.AFK_MUTE = $("AFK_MUTE").checked ? "1" : "0";
-    values.AFK_DEAF = $("AFK_DEAF").checked ? "1" : "0";
     for (const [name, value] of Object.entries(values)) {
       if (existing.has(name)) {
         await gh(`/repos/${OWNER}/${REPO}/actions/variables/${name}`, {
@@ -294,7 +386,9 @@ async function saveConfig() {
         });
       }
     }
-    say("cfgMsg", "config enregistrée — le prochain run l'utilise", "ok");
+
+    const base = "config enregistrée — le prochain run l'utilise";
+    say("cfgMsg", notes.length ? `${base} · ${notes.join(" · ")}` : base, "ok");
   } catch (err) {
     say("cfgMsg", err.message, "bad");
   }
@@ -333,6 +427,11 @@ $("stop").onclick = stop;
 $("refresh").onclick = refresh;
 $("loadCfg").onclick = loadConfig;
 $("saveCfg").onclick = saveConfig;
+
+["SPAM_ON", "AFK_ON", "STREAM"].forEach((id) => {
+  $(id).addEventListener("change", applyLocks);
+});
+applyLocks();
 
 if (token) {
   $("token").value = token;
