@@ -177,16 +177,7 @@
         <label class="switch"><input type="checkbox" id="STREAM" data-group="afk"> <b>stream écran noir</b></label>
         <span class="meta">nécessite l'afk vocal</span>
       </div>
-      <div class="grid">
-        <div>
-          <label>nom affiché</label>
-          <input id="STREAM_NAME" data-group="stream" placeholder="Black Screen">
-        </div>
-        <div>
-          <label>url du stream</label>
-          <input id="STREAM_URL" data-group="stream" placeholder="https://www.twitch.tv/...">
-        </div>
-      </div>
+      <div class="meta" style="margin-top:4px">partage d'écran réel dans le vocal — go live ffmpeg, aucun réglage à fournir</div>
     </div>
 
     <div class="row" style="margin-top:16px">
@@ -203,7 +194,7 @@ const REPO = "dsc";
 const WORKFLOW = "keepalive.yml";
 const API = "https://api.github.com";
 const LS_KEY = "dsc_panel_token";
-const FIELDS = ["SPAM_CHANNEL", "SPAM_MESSAGE", "SPAM_DELAY", "SPAM_COUNT", "AFK_GUILD", "AFK_CHANNEL", "STREAM_NAME", "STREAM_URL"];
+const FIELDS = ["SPAM_CHANNEL", "SPAM_MESSAGE", "SPAM_DELAY", "SPAM_COUNT", "AFK_GUILD", "AFK_CHANNEL"];
 
 const $ = (id) => document.getElementById(id);
 let token = localStorage.getItem(LS_KEY) || "";
@@ -367,8 +358,6 @@ async function saveConfig() {
       AFK_MUTE: afkOn && $("AFK_MUTE").checked ? "1" : "0",
       AFK_DEAF: afkOn && $("AFK_DEAF").checked ? "1" : "0",
       STREAM: streamOn ? "1" : "0",
-      STREAM_NAME: streamOn ? $("STREAM_NAME").value.trim() : "",
-      STREAM_URL: streamOn ? $("STREAM_URL").value.trim() : "",
     };
 
     const data = await gh(`/repos/${OWNER}/${REPO}/actions/variables?per_page=100`);
