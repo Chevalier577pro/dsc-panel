@@ -1,0 +1,1220 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>dsc — panel</title>
+<meta name="description" content="panel de pilotage du workflow keepalive : secrets, variables, runs.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0A0C0D;
+  --panel:#131718;
+  --panel-2:#0E1112;
+  --line:#242B2E;
+  --line-soft:#1A2022;
+  --ink:#E9E7E2;
+  --muted:#8B9498;
+  --dim:#5E686C;
+  --amber:#FFA51F;
+  --green:#35E08A;
+  --red:#FF5441;
+  --cyan:#79D2E6;
+  --sans:'Space Grotesk',system-ui,sans-serif;
+  --mono:'JetBrains Mono',ui-monospace,monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-text-size-adjust:100%}
+body{
+  background:var(--bg);
+  color:var(--ink);
+  font-family:var(--sans);
+  font-size:15px;
+  line-height:1.5;
+  min-height:100vh;
+  overflow-x:hidden;
+  background-image:
+    radial-gradient(1200px 600px at 78% -10%, rgba(255,165,31,.07), transparent 60%),
+    radial-gradient(900px 500px at -10% 110%, rgba(121,210,230,.05), transparent 60%);
+}
+.grain{
+  position:fixed;inset:0;pointer-events:none;z-index:99;opacity:.05;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  mix-blend-mode:overlay;
+}
+::selection{background:var(--amber);color:#000}
+a{color:var(--cyan);text-decoration:none;border-bottom:1px solid rgba(121,210,230,.35)}
+a:hover{border-color:var(--cyan)}
+code{font-family:var(--mono);font-size:.88em;background:#0B0E0F;border:1px solid var(--line-soft);padding:1px 5px;border-radius:2px}
+.silk{
+  font-family:var(--mono);font-size:10px;font-weight:500;letter-spacing:.2em;
+  text-transform:uppercase;color:var(--dim);
+}
+.silk.amber{color:var(--amber)}
+
+/* ---------- rail ---------- */
+.rail{
+  position:fixed;left:0;top:0;bottom:0;width:88px;z-index:40;
+  background:linear-gradient(180deg,#101314,#0C0F10);
+  border-right:1px solid var(--line);
+  display:flex;flex-direction:column;align-items:center;
+  padding:18px 0 16px;
+}
+.rail-mark{
+  font-family:var(--mono);font-size:11px;font-weight:700;letter-spacing:.24em;
+  writing-mode:vertical-rl;text-orientation:mixed;color:var(--ink);
+  padding:6px 0 18px;
+}
+.rail-mark i{color:var(--amber);font-style:normal}
+nav{display:flex;flex-direction:column;gap:2px;width:100%;margin-top:6px}
+.nav-item{
+  position:relative;background:none;border:0;cursor:pointer;color:var(--dim);
+  font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;
+  padding:13px 0 11px;display:flex;flex-direction:column;align-items:center;gap:6px;
+  border-top:1px solid transparent;border-bottom:1px solid transparent;transition:.14s;
+}
+.nav-item b{font-size:14px;font-weight:700;letter-spacing:.04em;color:inherit}
+.nav-item span{font-size:9px;letter-spacing:.1em}
+.nav-item:hover{color:var(--muted);background:rgba(255,255,255,.02)}
+.nav-item.is-active{
+  color:var(--amber);background:rgba(255,165,31,.07);
+  border-top-color:rgba(255,165,31,.25);border-bottom-color:rgba(255,165,31,.25);
+}
+.nav-item.is-active::before{
+  content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:var(--amber);
+  box-shadow:0 0 10px var(--amber);
+}
+.rail-foot{margin-top:auto;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}
+.rail-foot span{font-family:var(--mono);font-size:9px;letter-spacing:.08em;color:var(--dim)}
+
+/* ---------- leds ---------- */
+.led{
+  width:9px;height:9px;border-radius:50%;background:#1B2123;
+  box-shadow:inset 0 0 0 1px #2C3436, inset 0 1px 2px rgba(0,0,0,.8);
+  display:inline-block;flex:none;
+}
+.led.on{background:var(--green);box-shadow:0 0 8px rgba(53,224,138,.75), inset 0 0 0 1px rgba(255,255,255,.35)}
+.led.warn{background:var(--amber);box-shadow:0 0 8px rgba(255,165,31,.75), inset 0 0 0 1px rgba(255,255,255,.3)}
+.led.bad{background:var(--red);box-shadow:0 0 8px rgba(255,84,65,.7), inset 0 0 0 1px rgba(255,255,255,.3)}
+.led.pulse{animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+
+/* ---------- layout ---------- */
+main{margin-left:88px;padding:0 30px 70px;max-width:1460px}
+.topbar{
+  position:sticky;top:0;z-index:30;display:flex;align-items:center;justify-content:space-between;
+  gap:16px;padding:16px 0 14px;margin-bottom:24px;
+  background:linear-gradient(180deg,rgba(10,12,13,.96),rgba(10,12,13,.82));
+  backdrop-filter:blur(8px);border-bottom:1px solid var(--line-soft);flex-wrap:wrap;
+}
+.crumb{display:flex;align-items:center;gap:10px;font-family:var(--mono);font-size:12px;color:var(--muted)}
+.crumb b{color:var(--ink);font-weight:500}
+.crumb .sep{color:var(--dim)}
+.topbar-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.clock{font-family:var(--mono);font-size:12px;letter-spacing:.08em;color:var(--muted);font-variant-numeric:tabular-nums}
+.pill{
+  font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;
+  border:1px solid var(--line);padding:6px 10px;color:var(--muted);background:#0D1011;border-radius:2px;
+}
+.pill.ok{border-color:rgba(53,224,138,.4);color:var(--green)}
+.pill.live{border-color:rgba(255,165,31,.45);color:var(--amber)}
+
+/* ---------- panels ---------- */
+.view{display:none;animation:enter .22s ease both}
+.view.is-active{display:block}
+@keyframes enter{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.panel{
+  background:
+    repeating-linear-gradient(180deg,rgba(255,255,255,.015) 0 1px,transparent 1px 3px),
+    linear-gradient(180deg,var(--panel),var(--panel-2));
+  border:1px solid var(--line);border-radius:3px;position:relative;margin-bottom:18px;
+}
+.screwed::before,.screwed::after{
+  content:"";position:absolute;width:7px;height:7px;border-radius:50%;z-index:2;
+  background:radial-gradient(circle at 35% 30%,#3A4245,#171B1C 70%);
+  box-shadow:inset 0 0 0 1px rgba(0,0,0,.6);
+}
+.screwed::before{top:9px;left:9px;right:auto;bottom:auto}
+.screwed::after{top:9px;right:9px;left:auto;bottom:auto}
+.panel-head{
+  display:flex;align-items:flex-end;justify-content:space-between;gap:18px;flex-wrap:wrap;
+  padding:18px 22px 16px;border-bottom:1px solid var(--line-soft);position:relative;z-index:1;
+}
+.panel-head h2{font-size:22px;font-weight:700;letter-spacing:-.02em;margin-top:4px}
+.panel-body{padding:20px 22px;position:relative;z-index:1}
+.panel-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+
+/* ---------- hero ---------- */
+.hero{display:grid;grid-template-columns:1fr 340px;gap:0;overflow:hidden;min-height:210px}
+.hero-main{padding:26px 28px 26px;display:flex;flex-direction:column;justify-content:center;gap:12px}
+.hero-main h1{
+  font-size:clamp(38px,6vw,74px);line-height:.94;font-weight:700;letter-spacing:-.045em;text-transform:uppercase;
+}
+.hero-main h1.on{color:var(--green)}
+.hero-main h1.warn{color:var(--amber)}
+.hero-sub{color:var(--muted);font-size:14px;max-width:52ch}
+.hero-readout{
+  border-left:1px solid var(--line-soft);
+  background:radial-gradient(120% 90% at 50% 0%,rgba(255,165,31,.10),transparent 70%),#0C0F10;
+  padding:24px 24px 22px;display:flex;flex-direction:column;justify-content:center;gap:8px;
+}
+.readout{
+  font-family:var(--mono);font-weight:700;font-variant-numeric:tabular-nums;
+  font-size:clamp(40px,5.4vw,62px);line-height:1;letter-spacing:-.05em;color:var(--amber);
+  text-shadow:0 0 22px rgba(255,165,31,.35);
+}
+.readout.idle{color:#2E3639;text-shadow:none}
+.readout-meta{display:flex;flex-direction:column;gap:3px;font-family:var(--mono);font-size:11px;color:var(--muted);letter-spacing:.06em}
+.hero-lamp{
+  position:absolute;right:352px;top:22px;width:14px;height:14px;border-radius:50%;
+  background:#1B2123;box-shadow:inset 0 0 0 1px #2C3436;
+}
+.hero-lamp.on{background:var(--green);box-shadow:0 0 16px rgba(53,224,138,.9),inset 0 0 0 1px rgba(255,255,255,.4)}
+.hero-lamp.busy{background:var(--amber);box-shadow:0 0 16px rgba(255,165,31,.9),inset 0 0 0 1px rgba(255,255,255,.4);animation:pulse 1.4s infinite}
+
+/* ---------- led bank ---------- */
+.ledbank{display:grid;grid-template-columns:repeat(6,1fr)}
+.ledcell{padding:16px 18px;border-right:1px solid var(--line-soft);display:flex;flex-direction:column;gap:8px}
+.ledcell:last-child{border-right:0}
+.ledcell .row{display:flex;align-items:center;gap:9px}
+.ledcell b{font-family:var(--mono);font-size:12px;font-weight:500;letter-spacing:.04em;color:var(--ink)}
+.ledcell small{font-family:var(--mono);font-size:10px;color:var(--dim);letter-spacing:.05em;line-height:1.4}
+.ledcell.is-off b{color:var(--dim)}
+
+/* ---------- grid / lists ---------- */
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.grid2>.panel{margin-bottom:0}
+.checks{list-style:none;display:flex;flex-direction:column}
+.checks li{
+  display:flex;align-items:flex-start;gap:14px;padding:13px 0;border-bottom:1px dashed var(--line-soft);
+}
+.checks li:last-child{border-bottom:0}
+.checks .mark{
+  width:22px;height:22px;flex:none;border:1px solid var(--line);border-radius:2px;
+  display:grid;place-items:center;font-family:var(--mono);font-size:12px;color:var(--dim);background:#0C0F10;
+}
+.checks li.ok .mark{color:var(--green);border-color:rgba(53,224,138,.5);box-shadow:0 0 12px rgba(53,224,138,.18)}
+.checks li.warn .mark{color:var(--amber);border-color:rgba(255,165,31,.5)}
+.checks b{display:block;font-size:14px;font-weight:500}
+.checks small{display:block;color:var(--muted);font-size:12.5px;line-height:1.5;margin-top:2px}
+.confirm-row{display:flex;align-items:center;gap:10px;margin-top:14px;font-family:var(--mono);font-size:11.5px;color:var(--muted)}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:10px 18px;font-family:var(--mono);font-size:12.5px}
+.kv dt{color:var(--dim);letter-spacing:.08em;text-transform:uppercase;font-size:10px;align-self:center}
+.kv dd{color:var(--ink);text-align:right;font-variant-numeric:tabular-nums;word-break:break-all}
+
+/* ---------- tables ---------- */
+.table-wrap{overflow-x:auto;position:relative;z-index:1}
+table{width:100%;border-collapse:collapse}
+th{
+  font-family:var(--mono);font-size:9.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--dim);
+  text-align:left;padding:12px 22px;border-bottom:1px solid var(--line);font-weight:500;background:#0E1112;
+}
+td{
+  font-family:var(--mono);font-size:12.5px;padding:12px 22px;border-bottom:1px solid var(--line-soft);
+  color:var(--muted);vertical-align:middle;
+}
+tbody tr{transition:background .12s}
+tbody tr:hover{background:rgba(255,255,255,.022)}
+tbody tr:last-child td{border-bottom:0}
+td.name{color:var(--ink);font-weight:500;letter-spacing:.02em}
+td.val{color:var(--ink);max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+td.num{text-align:right;font-variant-numeric:tabular-nums}
+.tag{
+  display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:10px;
+  letter-spacing:.1em;text-transform:uppercase;border:1px solid var(--line);padding:3px 7px;border-radius:2px;
+}
+.tag.ok{color:var(--green);border-color:rgba(53,224,138,.35);background:rgba(53,224,138,.06)}
+.tag.bad{color:var(--red);border-color:rgba(255,84,65,.35);background:rgba(255,84,65,.06)}
+.tag.live{color:var(--amber);border-color:rgba(255,165,31,.4);background:rgba(255,165,31,.07)}
+.tag.mute{color:var(--dim)}
+.empty{padding:34px 22px;text-align:center;color:var(--dim);font-family:var(--mono);font-size:12px;letter-spacing:.06em}
+.row-actions{display:flex;gap:6px;justify-content:flex-end}
+
+/* ---------- buttons / inputs ---------- */
+.btn{
+  font-family:var(--mono);font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;
+  padding:9px 14px;border:1px solid var(--line);background:#0E1112;color:var(--muted);
+  cursor:pointer;border-radius:2px;transition:.13s;white-space:nowrap;
+}
+.btn:hover{color:var(--ink);border-color:#394346;background:#141819}
+.btn:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+.btn.primary{background:var(--amber);border-color:var(--amber);color:#14100A;font-weight:700}
+.btn.primary:hover{background:#FFB845;border-color:#FFB845;color:#14100A}
+.btn.ghost{background:transparent}
+.btn.danger:hover{color:var(--red);border-color:rgba(255,84,65,.5);background:rgba(255,84,65,.07)}
+.btn.armed{color:var(--red);border-color:var(--red);background:rgba(255,84,65,.12);font-weight:700}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.btn.sm{padding:6px 9px;font-size:9.5px;letter-spacing:.1em}
+input,textarea,select{
+  width:100%;font-family:var(--mono);font-size:13px;color:var(--ink);
+  background:#0A0D0E;border:1px solid var(--line);border-radius:2px;padding:10px 12px;transition:.13s;
+}
+textarea{resize:vertical;min-height:78px;line-height:1.55}
+input::placeholder,textarea::placeholder{color:#4C5558}
+input:focus,textarea:focus,select:focus{outline:0;border-color:var(--amber);box-shadow:0 0 0 3px rgba(255,165,31,.13)}
+label.fl{display:block;font-family:var(--mono);font-size:9.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);margin-bottom:7px}
+.field{margin-bottom:14px}
+.hint{font-family:var(--mono);font-size:11px;color:var(--dim);line-height:1.6;margin-top:7px}
+.hint b{color:var(--muted);font-weight:500}
+.editor{border-top:1px solid var(--line);background:#0C0F10;padding:20px 22px;position:relative;z-index:1}
+.editor-grid{display:grid;grid-template-columns:280px 1fr;gap:16px;align-items:start}
+.editor-foot{display:flex;gap:10px;align-items:center;margin-top:16px;flex-wrap:wrap}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{
+  font-family:var(--mono);font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;
+  border:1px dashed var(--line);color:var(--dim);padding:5px 8px;cursor:pointer;background:none;border-radius:2px;transition:.13s;
+}
+.chip:hover{color:var(--amber);border-color:rgba(255,165,31,.5);border-style:solid}
+.chip.has{border-style:solid;color:var(--green);border-color:rgba(53,224,138,.35)}
+.chip.has::before{content:"● ";font-size:8px}
+
+/* ---------- toasts ---------- */
+#toasts{position:fixed;right:22px;bottom:22px;z-index:120;display:flex;flex-direction:column;gap:9px;max-width:380px}
+.toast{
+  background:#101415;border:1px solid var(--line);border-left:3px solid var(--muted);
+  padding:12px 16px;font-family:var(--mono);font-size:12px;color:var(--ink);
+  box-shadow:0 18px 40px rgba(0,0,0,.55);animation:slide .2s ease both;border-radius:2px;
+}
+.toast.ok{border-left-color:var(--green)}
+.toast.err{border-left-color:var(--red)}
+.toast.info{border-left-color:var(--amber)}
+.toast small{display:block;color:var(--muted);margin-top:3px;font-size:11px;line-height:1.5}
+@keyframes slide{from{opacity:0;transform:translateX(24px)}to{opacity:1;transform:none}}
+
+/* ---------- misc ---------- */
+.note{
+  border-left:2px solid var(--amber);background:rgba(255,165,31,.05);padding:12px 16px;
+  font-family:var(--mono);font-size:11.5px;color:var(--muted);line-height:1.65;margin-bottom:16px;
+}
+.note b{color:var(--amber);font-weight:500}
+.skel{height:12px;background:linear-gradient(90deg,#171B1C,#202628,#171B1C);background-size:200% 100%;animation:sh 1.2s linear infinite;border-radius:2px}
+@keyframes sh{to{background-position:-200% 0}}
+.cmd{
+  font-family:var(--mono);font-size:11.5px;background:#080A0B;border:1px solid var(--line-soft);
+  padding:12px 14px;color:var(--muted);overflow-x:auto;white-space:pre;border-radius:2px;line-height:1.7;
+}
+.footer{
+  margin-top:26px;padding-top:16px;border-top:1px solid var(--line-soft);
+  display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;
+  font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:#454E51;
+}
+
+@media(max-width:1080px){
+  .hero{grid-template-columns:1fr}
+  .hero-readout{border-left:0;border-top:1px solid var(--line-soft)}
+  .hero-lamp{right:24px;top:auto;bottom:24px}
+  .ledbank{grid-template-columns:repeat(3,1fr)}
+  .ledcell:nth-child(3){border-right:0}
+  .ledcell:nth-child(-n+3){border-bottom:1px solid var(--line-soft)}
+  .grid2{grid-template-columns:1fr}
+  .editor-grid{grid-template-columns:1fr}
+}
+@media(max-width:760px){
+  main{margin-left:0;padding:0 14px 96px}
+  .rail{
+    top:auto;bottom:0;left:0;right:0;width:auto;height:62px;flex-direction:row;
+    border-right:0;border-top:1px solid var(--line);padding:0;justify-content:space-around;
+  }
+  .rail-mark,.rail-foot{display:none}
+  nav{flex-direction:row;margin:0;gap:0;height:100%}
+  .nav-item{flex:1;justify-content:center;border:0;padding:0}
+  .nav-item.is-active::before{top:0;bottom:auto;left:0;right:0;width:auto;height:2px}
+  .nav-item span{display:none}
+  .ledbank{grid-template-columns:repeat(2,1fr)}
+  .ledcell{border-right:1px solid var(--line-soft)!important;border-bottom:1px solid var(--line-soft)}
+  .ledcell:nth-child(2n){border-right:0!important}
+  th,td{padding:11px 14px}
+  .panel-head,.panel-body,.editor{padding-left:16px;padding-right:16px}
+  #toasts{left:14px;right:14px;bottom:76px;max-width:none}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="grain"></div>
+
+<aside class="rail">
+  <div class="rail-mark">DSC<i>·</i>PANEL</div>
+  <nav id="nav">
+    <button class="nav-item is-active" data-view="etat"><b>01</b><span>état</span></button>
+    <button class="nav-item" data-view="secrets"><b>02</b><span>secrets</span></button>
+    <button class="nav-item" data-view="variables"><b>03</b><span>variables</span></button>
+    <button class="nav-item" data-view="runs"><b>04</b><span>runs</span></button>
+    <button class="nav-item" data-view="reglages"><b>05</b><span>réglages</span></button>
+  </nav>
+  <div class="rail-foot"><i class="led" id="railLed"></i><span id="railState">hors ligne</span></div>
+</aside>
+
+<main>
+  <header class="topbar">
+    <div class="crumb">
+      <span class="silk">repo</span>
+      <span class="sep">/</span><b id="repoLabel">Chevalier577pro/dsc</b>
+      <span class="sep">·</span><span id="workflowLabel">keepalive.yml</span>
+    </div>
+    <div class="topbar-right">
+      <div class="clock" id="clock">--:--:--</div>
+      <div class="pill" id="syncPill">jamais synchronisé</div>
+      <button class="btn ghost" id="syncBtn">↻ synchroniser</button>
+    </div>
+  </header>
+
+  <!-- 01 ÉTAT -->
+  <section class="view is-active" id="view-etat">
+    <div class="panel hero screwed">
+      <div class="hero-lamp" id="heroLamp"></div>
+      <div class="hero-main">
+        <p class="silk">état du système</p>
+        <h1 id="heroState">hors ligne</h1>
+        <p class="hero-sub" id="heroSub">aucun token enregistré — ouvre <b>05 · réglages</b>, colle un PAT limité au repo <code>dsc</code>, puis synchronise.</p>
+      </div>
+      <div class="hero-readout">
+        <p class="silk">run actif</p>
+        <div class="readout idle" id="runNo">----</div>
+        <div class="readout-meta">
+          <span id="runElapsed">aucun run en cours</span>
+          <span id="runMeta">cron · toutes les heures</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel ledbank" id="ledBank">
+      <div class="ledcell is-off" data-k="run"><div class="row"><i class="led" id="ledRun"></i><b>run</b></div><small id="txtRun">—</small></div>
+      <div class="ledcell is-off" data-k="stream"><div class="row"><i class="led" id="ledStream"></i><b>stream afk</b></div><small id="txtStream">—</small></div>
+      <div class="ledcell is-off" data-k="afk"><div class="row"><i class="led" id="ledAfk"></i><b>afk vocal</b></div><small id="txtAfk">—</small></div>
+      <div class="ledcell is-off" data-k="viewer"><div class="row"><i class="led" id="ledViewer"></i><b>viewer 2e compte</b></div><small id="txtViewer">—</small></div>
+      <div class="ledcell is-off" data-k="pat"><div class="row"><i class="led" id="ledPat"></i><b>token panel</b></div><small id="txtPat">—</small></div>
+      <div class="ledcell is-off" data-k="api"><div class="row"><i class="led" id="ledApi"></i><b>api github</b></div><small id="txtApi">—</small></div>
+    </div>
+
+    <div class="grid2">
+      <div class="panel">
+        <div class="panel-head">
+          <div><p class="silk">badge streaming</p><h2>prérequis</h2></div>
+          <span class="tag mute" id="badgeState">en attente</span>
+        </div>
+        <div class="panel-body">
+          <ul class="checks">
+            <li id="chkStream"><div class="mark">·</div><div><b>go live réel</b><small id="chkStreamSub">en attente</small></div></li>
+            <li id="chkViewer"><div class="mark">·</div><div><b>2e compte dans le vocal</b><small id="chkViewerSub">en attente</small></div></li>
+            <li id="chkRun"><div class="mark">·</div><div><b>run actif</b><small id="chkRunSub">en attente</small></div></li>
+            <li id="chkDuration"><div class="mark">·</div><div><b>durée de visionnage</b><small id="chkDurationSub">seuil minimum : 1 h — le run dure 5 h 40</small></div></li>
+            <li id="chkPers"><div class="mark">!</div><div><b>personnalisation discord</b><small>vérifie <a href="https://support.discord.com/hc/en-us/articles/21865322754327-Data-Used-to-Personalize-Discord" target="_blank" rel="noopener">Data &amp; Privacy</a> — « Use data to personalize my Discord experience ». le badge est crédité sous 24 à 48 h.</small></div></li>
+          </ul>
+          <div class="confirm-row">
+            <i class="led" id="ledPers" style="width:8px;height:8px"></i>
+            <label><input type="checkbox" id="persConfirm" style="width:auto;margin-right:8px">je confirme que l'option est activée</label>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <div><p class="silk">dernier run</p><h2 id="lastRunTitle">aucun run</h2></div>
+          <a class="btn ghost" id="lastRunLink" href="#" target="_blank" rel="noopener" style="border-bottom:1px solid var(--line)">ouvrir ↗</a>
+        </div>
+        <div class="panel-body">
+          <dl class="kv" id="lastRunKv">
+            <dt>statut</dt><dd id="lrStatus">—</dd>
+            <dt>déclencheur</dt><dd id="lrEvent">—</dd>
+            <dt>durée</dt><dd id="lrDuration">—</dd>
+            <dt>commit</dt><dd id="lrSha">—</dd>
+            <dt>branche</dt><dd id="lrBranch">—</dd>
+            <dt>runs cumulés</dt><dd id="lrTotal">—</dd>
+          </dl>
+          <div class="note" style="margin-top:18px;margin-bottom:0">
+            <b>flux</b> — le cron tourne chaque heure, exécute <code>ci_runner.py</code> 55 min puis sort proprement.
+            un chevauchement de quelques minutes entre deux runs est normal.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer">
+      <span>dsc · panel v2</span>
+      <span>api.github.com · secrets chiffrés sodium seal</span>
+    </div>
+  </section>
+
+  <!-- 02 SECRETS -->
+  <section class="view" id="view-secrets">
+    <div class="panel screwed">
+      <div class="panel-head">
+        <div><p class="silk">actions/secrets · repo</p><h2>secrets</h2></div>
+        <div class="panel-actions">
+          <div class="chips" id="secretPresets"></div>
+          <button class="btn primary" id="newSecretBtn">＋ nouveau secret</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th style="width:34%">nom</th><th>modifié le</th><th>accès</th><th style="text-align:right">actions</th></tr></thead>
+          <tbody id="secretBody"><tr><td colspan="4"><div class="skel"></div></td></tr></tbody>
+        </table>
+      </div>
+      <div class="editor" id="secretEditor" hidden>
+        <p class="silk amber" id="secretEditorTitle">écrire un secret</p>
+        <div class="editor-grid" style="margin-top:12px">
+          <div class="field">
+            <label class="fl" for="secretName">nom</label>
+            <input id="secretName" placeholder="DISCORD_TOKEN" spellcheck="false" autocomplete="off">
+          </div>
+          <div class="field">
+            <label class="fl" for="secretValue">valeur</label>
+            <textarea id="secretValue" placeholder="la valeur — jamais relue, GitHub ne la renvoie pas" spellcheck="false" autocomplete="off"></textarea>
+          </div>
+        </div>
+        <div class="editor-foot">
+          <button class="btn primary" id="secretSave">⚡ écrire le secret</button>
+          <button class="btn ghost" id="secretCancel">annuler</button>
+          <span class="hint" style="margin:0">chiffrement <b>crypto_box_seal</b> côté navigateur avec la clé publique du repo — la valeur transite déjà chiffrée.</span>
+        </div>
+      </div>
+    </div>
+    <div class="note"><b>lecture impossible</b> — l'API GitHub renvoie le nom et la date, jamais la valeur. pour modifier un secret, réécris-le : l'écriture écrase l'ancienne valeur.</div>
+    <div class="footer"><span>02 · secrets</span><span id="secretCount">—</span></div>
+  </section>
+
+  <!-- 03 VARIABLES -->
+  <section class="view" id="view-variables">
+    <div class="panel screwed">
+      <div class="panel-head">
+        <div><p class="silk">actions/variables · repo</p><h2>variables</h2></div>
+        <div class="panel-actions">
+          <div class="chips" id="varPresets"></div>
+          <button class="btn primary" id="newVarBtn">＋ nouvelle variable</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th style="width:26%">nom</th><th>valeur</th><th style="width:20%">modifiée le</th><th style="text-align:right">actions</th></tr></thead>
+          <tbody id="varBody"><tr><td colspan="4"><div class="skel"></div></td></tr></tbody>
+        </table>
+      </div>
+      <div class="editor" id="varEditor" hidden>
+        <p class="silk amber" id="varEditorTitle">écrire une variable</p>
+        <div class="editor-grid" style="margin-top:12px">
+          <div class="field">
+            <label class="fl" for="varName">nom</label>
+            <input id="varName" placeholder="SPAM_CHANNEL" spellcheck="false" autocomplete="off">
+          </div>
+          <div class="field">
+            <label class="fl" for="varValue">valeur</label>
+            <textarea id="varValue" placeholder="123456789012345678" spellcheck="false" autocomplete="off"></textarea>
+          </div>
+        </div>
+        <div class="editor-foot">
+          <button class="btn primary" id="varSave">⚡ écrire la variable</button>
+          <button class="btn ghost" id="varCancel">annuler</button>
+          <span class="hint" style="margin:0">lu par le prochain run — <b>vars.</b> côté workflow.</span>
+        </div>
+      </div>
+    </div>
+    <div class="note"><b>ordre de grandeur</b> — <code>SPAM_DELAY</code> ≥ 1 s, <code>SPAM_COUNT</code> 0 = infini, <code>STREAM</code> = 1 pour armer le go live, <code>RUNTIME_MINUTES</code> défaut 340.</div>
+    <div class="footer"><span>03 · variables</span><span id="varCount">—</span></div>
+  </section>
+
+  <!-- 04 RUNS -->
+  <section class="view" id="view-runs">
+    <div class="panel screwed">
+      <div class="panel-head">
+        <div><p class="silk">actions/runs · keepalive</p><h2>runs</h2></div>
+        <div class="panel-actions">
+          <button class="btn ghost" id="refreshRunsBtn">↻ rafraîchir</button>
+          <button class="btn primary" id="dispatchBtn">▶ lancer un run</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>#</th><th>statut</th><th>événement</th><th>commit</th><th>début</th><th>durée</th><th style="text-align:right"></th></tr></thead>
+          <tbody id="runBody"><tr><td colspan="7"><div class="skel"></div></td></tr></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="note"><b>dispatch</b> — <code>workflow_dispatch</code> sur <code>keepalive.yml</code> : le prochain run démarre immédiatement, le cron horaire continue de tourner.</div>
+    <div class="footer"><span>04 · runs</span><span id="runCount">—</span></div>
+  </section>
+
+  <!-- 05 RÉGLAGES -->
+  <section class="view" id="view-reglages">
+    <div class="grid2">
+      <div class="panel">
+        <div class="panel-head"><div><p class="silk">identité</p><h2>accès github</h2></div><span class="tag mute" id="authTag">déconnecté</span></div>
+        <div class="panel-body">
+          <div class="field">
+            <label class="fl" for="tokenInput">personal access token</label>
+            <input id="tokenInput" type="password" placeholder="ghp_…" spellcheck="false" autocomplete="off">
+            <p class="hint">stocké dans <b>localStorage</b>, envoyé uniquement à <b>api.github.com</b>. scope requis : <b>repo</b> (ou <b>actions:write</b> + secrets) sur <code>dsc</code>.</p>
+          </div>
+          <div class="editor-foot" style="margin-top:4px">
+            <button class="btn primary" id="saveTokenBtn">connexion</button>
+            <button class="btn ghost" id="clearTokenBtn">effacer</button>
+            <button class="btn ghost" id="testTokenBtn">tester</button>
+          </div>
+          <div class="field" style="margin-top:22px">
+            <label class="fl" for="loginInfo">compte</label>
+            <input id="loginInfo" readonly value="—" >
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head"><div><p class="silk">cible</p><h2>repo &amp; workflow</h2></div></div>
+        <div class="panel-body">
+          <div class="field">
+            <label class="fl" for="ownerInput">owner</label>
+            <input id="ownerInput" value="Chevalier577pro" spellcheck="false">
+          </div>
+          <div class="field">
+            <label class="fl" for="repoInput">repo</label>
+            <input id="repoInput" value="dsc" spellcheck="false">
+          </div>
+          <div class="field">
+            <label class="fl" for="wfInput">workflow</label>
+            <input id="wfInput" value="keepalive.yml" spellcheck="false">
+          </div>
+          <div class="editor-foot" style="margin-top:4px">
+            <button class="btn primary" id="saveTargetBtn">appliquer</button>
+            <span class="hint" style="margin:0">le panel pointe le repo où vivent les secrets.</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head"><div><p class="silk">déploiement</p><h2>mettre le panel à jour</h2></div></div>
+      <div class="panel-body">
+        <p class="hint" style="margin:0 0 12px">push de <code>index.html</code> vers <code>Chevalier577pro/dsc-panel</code> par l'API Contents :</p>
+        <div class="cmd" id="deployCmd"></div>
+        <div class="editor-foot">
+          <button class="btn ghost" id="copyCmdBtn">copier la commande</button>
+          <span class="hint" style="margin:0">remplace <b>$TOKEN</b> par un PAT avec <b>repo</b>.</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head"><div><p class="silk">zone sensible</p><h2>données locales</h2></div></div>
+      <div class="panel-body">
+        <p class="hint" style="margin:0 0 14px">efface token, cible et préférences de ce navigateur. rien n'est touché côté GitHub.</p>
+        <button class="btn danger" id="resetBtn">vider le stockage local</button>
+      </div>
+    </div>
+
+    <div class="footer"><span>05 · réglages</span><span id="storageInfo">—</span></div>
+  </section>
+</main>
+
+<div id="toasts"></div>
+<script>
+"use strict";
+/* dsc-panel · navigateur statique · écrit les secrets/variables du repo dsc via api.github.com */
+
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+
+const DEFAULTS = { owner: "Chevalier577pro", repo: "dsc", wf: "keepalive.yml" };
+const SECRET_PRESETS = ["DISCORD_TOKEN", "DISCORD_TOKEN_2", "GH_PAT"];
+const VAR_PRESETS = ["SPAM_CHANNEL", "SPAM_MESSAGE", "SPAM_DELAY", "SPAM_COUNT",
+                     "AFK_GUILD", "AFK_CHANNEL", "AFK_MUTE", "AFK_DEAF", "STREAM", "RUNTIME_MINUTES"];
+
+const store = {
+  get(k, d = null) { try { const v = localStorage.getItem("dsc." + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem("dsc." + k, JSON.stringify(v)); } catch {} },
+  del(k) { try { localStorage.removeItem("dsc." + k); } catch {} },
+};
+
+const state = {
+  token: store.get("token", ""),
+  owner: store.get("owner", DEFAULTS.owner),
+  repo: store.get("repo", DEFAULTS.repo),
+  wf: store.get("wf", DEFAULTS.wf),
+  login: store.get("login", ""),
+  secrets: [],
+  vars: [],
+  runs: [],
+  activeRun: null,
+  lastSync: null,
+  apiOk: false,
+  sodium: null,
+  pubKey: null,
+  view: "etat",
+  timer: null,
+};
+
+/* ---------- toasts ---------- */
+function toast(msg, sub = "", kind = "ok", ms = 4200) {
+  const el = document.createElement("div");
+  el.className = "toast " + kind;
+  el.innerHTML = `<b>${esc(msg)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}`;
+  $("#toasts").appendChild(el);
+  setTimeout(() => { el.style.transition = ".3s"; el.style.opacity = "0"; el.style.transform = "translateX(20px)"; setTimeout(() => el.remove(), 320); }, ms);
+}
+function esc(s) { return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+
+/* ---------- api ---------- */
+async function api(path, { method = "GET", body } = {}) {
+  const headers = { Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" };
+  if (state.token) headers.Authorization = "Bearer " + state.token;
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  let res;
+  try {
+    res = await fetch("https://api.github.com" + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  } catch (e) {
+    state.apiOk = false; paintLeds();
+    throw new Error("réseau indisponible — " + e.message);
+  }
+  state.apiOk = res.status < 500;
+  if (res.status === 204) return null;
+  const text = await res.text();
+  let data = null;
+  try { data = text ? JSON.parse(text) : null; } catch { data = { message: text }; }
+  if (!res.ok) {
+    const msg = (data && (data.message || data.error)) || res.statusText;
+    const extra = data && data.errors ? " — " + data.errors.map(e => e.message || e.code).join(", ") : "";
+    const err = new Error(`${res.status} ${msg}${extra}`);
+    err.status = res.status;
+    throw err;
+  }
+  return data;
+}
+const repoPath = () => `/repos/${state.owner}/${state.repo}`;
+
+/* ---------- sodium : crypto_box_seal pour les secrets ---------- */
+async function loadSodium() {
+  if (state.sodium) return state.sodium;
+  const mod = await import("https://esm.sh/libsodium-wrappers@0.7.15");
+  const sodium = mod.default || mod;
+  await sodium.ready;
+  state.sodium = sodium;
+  return sodium;
+}
+async function fetchPubKey() {
+  const sodium = await loadSodium();
+  const d = await api(`${repoPath()}/actions/secrets/public-key`);
+  state.pubKey = { key: sodium.from_base64(d.key, sodium.base64_variants.ORIGINAL), name: d.key_id };
+  return state.pubKey;
+}
+async function encryptSecret(value) {
+  const sodium = await loadSodium();
+  if (!state.pubKey) await fetchPubKey();
+  const box = sodium.crypto_box_seal(sodium.from_string(value), state.pubKey.key);
+  return sodium.to_base64(box, sodium.base64_variants.ORIGINAL);
+}
+
+/* ---------- horloge ---------- */
+function tickClock() {
+  const d = new Date();
+  $("#clock").textContent = d.toLocaleTimeString("fr-FR", { hour12: false });
+}
+setInterval(tickClock, 1000); tickClock();
+
+/* ---------- navigation ---------- */
+function go(view) {
+  state.view = view;
+  $$(".nav-item").forEach(b => b.classList.toggle("is-active", b.dataset.view === view));
+  $$(".view").forEach(v => v.classList.toggle("is-active", v.id === "view-" + view));
+  window.scrollTo({ top: 0, behavior: "instant" in window ? "auto" : "auto" });
+  if (view === "secrets") renderSecrets();
+  if (view === "variables") renderVars();
+  if (view === "runs") loadRuns(true);
+  if (view === "reglages") fillSettings();
+}
+$("#nav").addEventListener("click", e => { const b = e.target.closest(".nav-item"); if (b) go(b.dataset.view); });
+document.addEventListener("keydown", e => {
+  if (e.target.matches("input,textarea,select") || e.metaKey || e.ctrlKey || e.altKey) return;
+  const map = { "1": "etat", "2": "secrets", "3": "variables", "4": "runs", "5": "reglages" };
+  if (map[e.key]) go(map[e.key]);
+  if (e.key === "r") syncAll();
+});
+
+/* ---------- leds ---------- */
+function setLed(id, cls, textId, text) {
+  const led = $(id); if (!led) return;
+  led.className = "led" + (cls ? " " + cls : "");
+  if (textId) $(textId).textContent = text;
+  const cell = led.closest(".ledcell");
+  if (cell) cell.classList.toggle("is-off", !cls);
+}
+function paintLeds() {
+  const hasToken = !!state.token;
+  setLed("#ledPat", hasToken ? "on" : "", "#txtPat", hasToken ? (state.login || "token enregistré") : "aucun token");
+  setLed("#ledApi", state.apiOk ? "on" : (hasToken ? "bad" : ""), "#txtApi", state.apiOk ? "réponse 200" : (hasToken ? "erreur api" : "non testé"));
+
+  const run = state.activeRun;
+  setLed("#ledRun", run ? "warn pulse" : "", "#txtRun", run ? `#${run.run_number} en cours` : "aucun run actif");
+
+  const v = Object.fromEntries(state.vars.map(x => [x.name, x.value]));
+  const hasS = name => state.secrets.some(s => s.name === name);
+
+  const streamOn = v.STREAM === "1";
+  setLed("#ledStream", streamOn ? "on" : "", "#txtStream", streamOn ? "armé (STREAM=1)" : "désarmé (STREAM≠1)");
+
+  const afk = !!(v.AFK_GUILD && v.AFK_CHANNEL);
+  setLed("#ledAfk", afk ? "on" : "warn", "#txtAfk", afk ? `${v.AFK_GUILD} / ${v.AFK_CHANNEL}` : "serveur ou salon vide");
+
+  const viewer = hasS("DISCORD_TOKEN_2");
+  setLed("#ledViewer", viewer ? "on" : "warn", "#txtViewer", viewer ? "secret présent" : "DISCORD_TOKEN_2 absent");
+
+  $("#railLed").className = "led " + (hasToken ? (state.apiOk ? "on" : "bad") : "");
+  $("#railState").textContent = hasToken ? (state.apiOk ? "en ligne" : "erreur") : "hors ligne";
+
+  const hero = $("#heroState"), lamp = $("#heroLamp");
+  if (!hasToken) { hero.textContent = "hors ligne"; hero.className = ""; lamp.className = "hero-lamp"; }
+  else if (run) { hero.textContent = "en production"; hero.className = "warn"; lamp.className = "hero-lamp busy"; }
+  else if (state.apiOk) { hero.textContent = "en ligne"; hero.className = "on"; lamp.className = "hero-lamp on"; }
+  else { hero.textContent = "erreur api"; hero.className = ""; lamp.className = "hero-lamp"; }
+
+  $("#heroSub").textContent = !hasToken
+    ? "aucun token enregistré — ouvre 05 · réglages, colle un PAT limité au repo dsc, puis synchronise."
+    : run
+      ? `workflow ${state.wf} en cours depuis ${fmtDur(Date.now() - new Date(run.run_started_at || run.created_at).getTime())} — le bot est dans le salon.`
+      : state.apiOk
+        ? `dernière synchro ${state.lastSync ? new Date(state.lastSync).toLocaleTimeString("fr-FR") : "—"} — aucun run actif, le cron relance à la prochaine heure.`
+        : "l'API GitHub n'a pas répondu — vérifie le token dans 05 · réglages.";
+
+  paintBadge();
+}
+function fmtDur(ms) {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  const h = String(Math.floor(s / 3600)).padStart(2, "0");
+  const m = String(Math.floor(s % 3600 / 60)).padStart(2, "0");
+  const ss = String(s % 60).padStart(2, "0");
+  return `${h}:${m}:${ss}`;
+}
+function fmtDate(iso) {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  return d.toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+}
+</script>
+<script>
+"use strict";
+/* ---------- secrets ---------- */
+function renderPresets() {
+  $("#secretPresets").innerHTML = SECRET_PRESETS.map(n =>
+    `<button class="chip${state.secrets.some(s => s.name === n) ? " has" : ""}" data-p="${n}">${n}</button>`).join("");
+  $("#varPresets").innerHTML = VAR_PRESETS.map(n =>
+    `<button class="chip${state.vars.some(v => v.name === n) ? " has" : ""}" data-p="${n}">${n}</button>`).join("");
+}
+function renderSecrets() {
+  renderPresets();
+  const body = $("#secretBody");
+  $("#secretCount").textContent = state.secrets.length + " secret(s)";
+  if (!state.token) { body.innerHTML = `<tr><td colspan="4"><div class="empty">token requis — 05 · réglages</div></td></tr>`; return; }
+  if (!state.secrets.length) { body.innerHTML = `<tr><td colspan="4"><div class="empty">aucun secret — écris le premier</div></td></tr>`; return; }
+  body.innerHTML = state.secrets.map(s => `
+    <tr data-name="${esc(s.name)}">
+      <td class="name">${esc(s.name)}</td>
+      <td>${fmtDate(s.updated_at)}</td>
+      <td><span class="tag mute">all</span></td>
+      <td><div class="row-actions">
+        <button class="btn sm" data-act="edit">réécrire</button>
+        <button class="btn sm danger" data-act="del">supprimer</button>
+      </div></td>
+    </tr>`).join("");
+}
+function openSecretEditor(name = "", title = "écrire un secret") {
+  $("#secretEditor").hidden = false;
+  $("#secretEditorTitle").textContent = title;
+  $("#secretName").value = name;
+  $("#secretValue").value = "";
+  $("#secretValue").placeholder = name ? "nouvelle valeur — l'ancienne sera écrasée" : "la valeur — jamais relue par GitHub";
+  $("#secretName").disabled = !!name;
+  $("#secretValue").focus();
+}
+$("#newSecretBtn").addEventListener("click", () => openSecretEditor());
+$("#secretCancel").addEventListener("click", () => { $("#secretEditor").hidden = true; });
+$("#secretPresets").addEventListener("click", e => {
+  const b = e.target.closest(".chip"); if (b) openSecretEditor(b.dataset.p, "réécrire " + b.dataset.p);
+});
+$("#secretBody").addEventListener("click", async e => {
+  const btn = e.target.closest("button"); if (!btn) return;
+  const tr = e.target.closest("tr"), name = tr.dataset.name;
+  if (btn.dataset.act === "edit") return openSecretEditor(name, "réécrire " + name);
+  if (btn.dataset.act === "del") {
+    if (btn.dataset.armed !== "1") {
+      btn.dataset.armed = "1"; btn.textContent = "confirmer"; btn.classList.add("armed");
+      setTimeout(() => { if (btn.isConnected) { btn.dataset.armed = ""; btn.textContent = "supprimer"; btn.classList.remove("armed"); } }, 4000);
+      return;
+    }
+    btn.disabled = true;
+    try {
+      await api(`${repoPath()}/actions/secrets/${encodeURIComponent(name)}`, { method: "DELETE" });
+      toast("secret supprimé", name, "info");
+      await loadSecrets(); renderSecrets(); paintLeds();
+    } catch (err) { toast("échec", err.message, "err"); btn.disabled = false; }
+  }
+});
+$("#secretSave").addEventListener("click", async () => {
+  const name = $("#secretName").value.trim().toUpperCase().replace(/[^A-Z0-9_]/g, "_");
+  const value = $("#secretValue").value;
+  if (!name) return toast("nom invalide", "A-Z, 0-9, _", "err");
+  if (!value) return toast("valeur vide", "un secret vide ne sert à rien", "err");
+  const btn = $("#secretSave"); btn.disabled = true; btn.textContent = "chiffrement…";
+  try {
+    const encrypted_value = await encryptSecret(value);
+    btn.textContent = "écriture…";
+    await api(`${repoPath()}/actions/secrets/${encodeURIComponent(name)}`, {
+      method: "PUT", body: { encrypted_value, key_id: state.pubKey.name },
+    });
+    toast("secret écrit", name + " — chiffré, en place", "ok");
+    $("#secretValue").value = ""; $("#secretEditor").hidden = true;
+    await loadSecrets(); renderSecrets(); paintLeds();
+  } catch (err) {
+    toast("échec d'écriture", err.message, "err", 6000);
+  } finally { btn.disabled = false; btn.textContent = "⚡ écrire le secret"; }
+});
+async function loadSecrets() {
+  const d = await api(`${repoPath()}/actions/secrets?per_page=100`);
+  state.secrets = d.secrets || [];
+}
+
+/* ---------- variables ---------- */
+function renderVars() {
+  renderPresets();
+  const body = $("#varBody");
+  $("#varCount").textContent = state.vars.length + " variable(s)";
+  if (!state.token) { body.innerHTML = `<tr><td colspan="4"><div class="empty">token requis — 05 · réglages</div></td></tr>`; return; }
+  if (!state.vars.length) { body.innerHTML = `<tr><td colspan="4"><div class="empty">aucune variable</div></td></tr>`; return; }
+  body.innerHTML = state.vars.map(v => `
+    <tr data-name="${esc(v.name)}">
+      <td class="name">${esc(v.name)}</td>
+      <td class="val" title="${esc(v.value)}">${esc(v.value) || '<span style="color:#5E686C">vide</span>'}</td>
+      <td>${fmtDate(v.updated_at)}</td>
+      <td><div class="row-actions">
+        <button class="btn sm" data-act="edit">modifier</button>
+        <button class="btn sm danger" data-act="del">supprimer</button>
+      </div></td>
+    </tr>`).join("");
+}
+function openVarEditor(name = "", value = "", title = "écrire une variable") {
+  $("#varEditor").hidden = false;
+  $("#varEditorTitle").textContent = title;
+  $("#varName").value = name;
+  $("#varValue").value = value;
+  $("#varName").disabled = !!name;
+  $("#varValue").focus();
+}
+$("#newVarBtn").addEventListener("click", () => openVarEditor());
+$("#varCancel").addEventListener("click", () => { $("#varEditor").hidden = true; });
+$("#varPresets").addEventListener("click", e => {
+  const b = e.target.closest(".chip"); if (!b) return;
+  const cur = state.vars.find(v => v.name === b.dataset.p);
+  openVarEditor(b.dataset.p, cur ? cur.value : "", "modifier " + b.dataset.p);
+});
+$("#varBody").addEventListener("click", async e => {
+  const btn = e.target.closest("button"); if (!btn) return;
+  const tr = e.target.closest("tr"), name = tr.dataset.name;
+  if (btn.dataset.act === "edit") {
+    const cur = state.vars.find(v => v.name === name);
+    return openVarEditor(name, cur ? cur.value : "", "modifier " + name);
+  }
+  if (btn.dataset.act === "del") {
+    if (btn.dataset.armed !== "1") {
+      btn.dataset.armed = "1"; btn.textContent = "confirmer"; btn.classList.add("armed");
+      setTimeout(() => { if (btn.isConnected) { btn.dataset.armed = ""; btn.textContent = "supprimer"; btn.classList.remove("armed"); } }, 4000);
+      return;
+    }
+    btn.disabled = true;
+    try {
+      await api(`${repoPath()}/actions/variables/${encodeURIComponent(name)}`, { method: "DELETE" });
+      toast("variable supprimée", name, "info");
+      await loadVars(); renderVars(); paintLeds();
+    } catch (err) { toast("échec", err.message, "err"); btn.disabled = false; }
+  }
+});
+$("#varSave").addEventListener("click", async () => {
+  const name = $("#varName").value.trim().toUpperCase().replace(/[^A-Z0-9_]/g, "_");
+  const value = $("#varValue").value;
+  if (!name) return toast("nom invalide", "A-Z, 0-9, _", "err");
+  const btn = $("#varSave"); btn.disabled = true;
+  try {
+    await api(`${repoPath()}/actions/variables/${encodeURIComponent(name)}`, { method: "PUT", body: { name, value } });
+    toast("variable écrite", name + " = " + (value.slice(0, 40) || "(vide)"), "ok");
+    $("#varEditor").hidden = true;
+    await loadVars(); renderVars(); paintLeds();
+  } catch (err) { toast("échec d'écriture", err.message, "err", 6000); }
+  finally { btn.disabled = false; }
+});
+async function loadVars() {
+  const d = await api(`${repoPath()}/actions/variables?per_page=100`);
+  state.vars = d.variables || [];
+}
+
+/* ---------- runs ---------- */
+const STATUS = {
+  completed: ["ok", "terminé"], in_progress: ["live", "en cours"], queued: ["live", "en file"],
+  requested: ["live", "demandé"], waiting: ["live", "attente"], pending: ["live", "en attente"],
+  neutral: ["mute", "neutre"], action_required: ["bad", "action requise"], startup_failure: ["bad", "échec"],
+};
+const CONCLUSION = { success: ["ok", "succès"], failure: ["bad", "échec"], cancelled: ["mute", "annulé"],
+  skipped: ["mute", "ignoré"], timed_out: ["bad", "timeout"], "action_required": ["bad", "action requise"] };
+
+function statusTag(r) {
+  const [cls, label] = STATUS[r.status] || ["mute", r.status];
+  const c = r.conclusion ? CONCLUSION[r.conclusion] : null;
+  const live = r.status === "in_progress" || r.status === "queued";
+  return `<span class="tag ${c ? c[0] : cls}">${c ? c[1] : label}${live ? ' <i class="led on" style="width:6px;height:6px"></i>' : ""}</span>`;
+}
+function runDuration(r) {
+  if (!r.run_started_at) return "—";
+  const end = r.status === "completed" ? new Date(r.updated_at) : new Date();
+  return fmtDur(end - new Date(r.run_started_at));
+}
+function renderRuns() {
+  const body = $("#runBody");
+  $("#runCount").textContent = state.runs.length + " run(s) chargés";
+  if (!state.token) { body.innerHTML = `<tr><td colspan="7"><div class="empty">token requis — 05 · réglages</div></td></tr>`; return; }
+  if (!state.runs.length) { body.innerHTML = `<tr><td colspan="7"><div class="empty">aucun run — lance un dispatch</div></td></tr>`; return; }
+  body.innerHTML = state.runs.map(r => `
+    <tr>
+      <td class="name">#${r.run_number}</td>
+      <td>${statusTag(r)}</td>
+      <td>${esc(r.event)}</td>
+      <td class="val" title="${esc(r.head_sha)}">${esc((r.head_commit && r.head_commit.message || r.head_sha || "").slice(0, 26))}</td>
+      <td>${fmtDate(r.run_started_at || r.created_at)}</td>
+      <td class="num">${runDuration(r)}</td>
+      <td><div class="row-actions"><a class="btn sm" href="${r.html_url}" target="_blank" rel="noopener">ouvrir ↗</a></div></td>
+    </tr>`).join("");
+}
+async function loadRuns(quiet = false) {
+  try {
+    const d = await api(`${repoPath()}/actions/runs?per_page=25`);
+    state.runs = d.workflow_runs || [];
+    state.activeRun = state.runs.find(r => r.status === "in_progress" || r.status === "queued" || r.status === "requested") || null;
+    renderRuns(); paintLeds(); paintHero();
+    if (!quiet) toast("runs chargés", state.runs.length + " entrées", "ok", 2200);
+  } catch (err) { if (!quiet) toast("échec des runs", err.message, "err"); }
+}
+$("#refreshRunsBtn").addEventListener("click", () => loadRuns());
+$("#dispatchBtn").addEventListener("click", async () => {
+  const btn = $("#dispatchBtn");
+  if (btn.dataset.armed !== "1") {
+    btn.dataset.armed = "1"; btn.textContent = "confirmer le lancement";
+    setTimeout(() => { if (btn.isConnected) { btn.dataset.armed = ""; btn.textContent = "▶ lancer un run"; } }, 4000);
+    return;
+  }
+  btn.disabled = true;
+  try {
+    await api(`${repoPath()}/actions/workflows/${encodeURIComponent(state.wf)}/dispatches`, {
+      method: "POST", body: { ref: "main" },
+    });
+    toast("dispatch envoyé", state.wf + " · ref main", "ok");
+    btn.dataset.armed = ""; btn.textContent = "▶ lancer un run";
+    setTimeout(() => loadRuns(true), 2500);
+  } catch (err) { toast("dispatch échoué", err.message, "err", 6000); }
+  finally { btn.disabled = false; }
+});
+
+/* ---------- hero + badge ---------- */
+function paintHero() {
+  const r = state.activeRun;
+  const no = $("#runNo");
+  if (r) { no.textContent = "#" + r.run_number; no.classList.remove("idle"); }
+  else { no.textContent = "----"; no.classList.add("idle"); }
+  const total = state.runs.length;
+  $("#lrTotal").textContent = total ? `#${state.runs[0].run_number} au total` : "—";
+  const last = state.runs[0];
+  if (last) {
+    $("#lastRunTitle").textContent = "run #" + last.run_number;
+    $("#lastRunLink").href = last.html_url;
+    $("#lrStatus").innerHTML = statusTag(last);
+    $("#lrEvent").textContent = last.event;
+    $("#lrDuration").textContent = runDuration(last);
+    $("#lrSha").textContent = (last.head_sha || "").slice(0, 10);
+    $("#lrBranch").textContent = last.head_branch || "—";
+  } else {
+    $("#lastRunTitle").textContent = "aucun run";
+    $("#lrStatus").textContent = "—";
+  }
+}
+function paintBadge() {
+  const v = Object.fromEntries(state.vars.map(x => [x.name, x.value]));
+  const hasS = n => state.secrets.some(s => s.name === n);
+  const run = state.activeRun;
+  const set = (id, cls, subId, sub) => {
+    const li = $(id); li.className = cls;
+    li.querySelector(".mark").textContent = cls === "ok" ? "✓" : cls === "warn" ? "!" : "·";
+    if (subId) $(subId).textContent = sub;
+  };
+  const streamOn = v.STREAM === "1";
+  set("#chkStream", streamOn ? "ok" : "warn", "#chkStreamSub",
+    streamOn ? "STREAM=1 — le go live est armé au prochain run" : "STREAM≠1 — arme la variable STREAM pour le go live");
+  const viewer = hasS("DISCORD_TOKEN_2");
+  set("#chkViewer", viewer ? "ok" : "warn", "#chkViewerSub",
+    viewer ? "secret DISCORD_TOKEN_2 présent — le 2e compte rejoint" : "secret DISCORD_TOKEN_2 absent — ajoute-le en 02 · secrets");
+  set("#chkRun", run ? "ok" : "warn", "#chkRunSub",
+    run ? `run #${run.run_number} actif depuis ${fmtDur(Date.now() - new Date(run.run_started_at || run.created_at).getTime())}` : "aucun run actif — attends le cron ou lance un dispatch");
+  const dur = run ? Date.now() - new Date(run.run_started_at || run.created_at).getTime() : 0;
+  set("#chkDuration", dur >= 3600000 ? "ok" : "warn", "#chkDurationSub",
+    run ? `${fmtDur(dur)} écoulées — seuil 01:00:00, RUNTIME_MINUTES=${v.RUNTIME_MINUTES || "340"}` : "seuil minimum : 1 h de visionnage — le run dure 5 h 40");
+  const confirmed = store.get("pers", false);
+  $("#persConfirm").checked = confirmed;
+  set("#chkPers", confirmed ? "ok" : "warn", null, null);
+  $("#ledPers").className = "led " + (confirmed ? "on" : "warn");
+  const ready = streamOn && viewer && run && dur >= 3600000 && confirmed;
+  const tag = $("#badgeState");
+  tag.className = "tag " + (ready ? "ok" : "live");
+  tag.textContent = ready ? "conditions réunies" : "en attente";
+}
+$("#persConfirm").addEventListener("change", e => { store.set("pers", e.target.checked); paintBadge(); });
+</script>
+<script>
+"use strict";
+/* ---------- réglages ---------- */
+function fillSettings() {
+  $("#tokenInput").value = "";
+  $("#tokenInput").placeholder = state.token ? "••••••••  token enregistré" : "ghp_…";
+  $("#ownerInput").value = state.owner;
+  $("#repoInput").value = state.repo;
+  $("#wfInput").value = state.wf;
+  $("#repoLabel").textContent = state.owner + "/" + state.repo;
+  $("#workflowLabel").textContent = state.wf;
+  $("#loginInfo").value = state.login ? `${state.login} · ${state.owner}/${state.repo}` : (state.token ? "token enregistré" : "—");
+  const tag = $("#authTag");
+  tag.className = "tag " + (state.token ? (state.apiOk ? "ok" : "bad") : "mute");
+  tag.textContent = state.token ? (state.apiOk ? "connecté" : "erreur") : "déconnecté";
+  $("#storageInfo").textContent = ["token", "owner", "repo", "wf", "login", "pers"].filter(k => store.get(k) !== null).length + " clé(s) locale(s)";
+  $("#deployCmd").textContent = deployCmd();
+}
+function deployCmd() {
+  return `# push du panel → ${state.owner === DEFAULTS.owner && state.repo === DEFAULTS.repo ? "Chevalier577pro" : state.owner}/dsc-panel@main
+REPO=Chevalier577pro/dsc-panel
+TOKEN=ghp_…                                   # PAT avec scope repo
+SHA=$(curl -s -H "Authorization: Bearer $TOKEN" \\
+      https://api.github.com/repos/$REPO/contents/index.html | jq -r .sha)
+B64=$(base64 < index.html | tr -d '\\n')
+curl -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \\
+     https://api.github.com/repos/$REPO/contents/index.html \\
+     -d "$(jq -n --arg m "panel v2" --arg c "$B64" --arg s "$SHA" \\
+          '{message:$m,content:$c,sha:$s}')"`;
+}
+$("#copyCmdBtn").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText($("#deployCmd").textContent); toast("commande copiee", "colle dans ton terminal", "ok"); }
+  catch { toast("copie impossible", "selectionne le bloc a la main", "err"); }
+});
+
+$("#saveTokenBtn").addEventListener("click", async () => {
+  const v = $("#tokenInput").value.trim();
+  if (!v) return toast("token vide", "colle un PAT", "err");
+  state.token = v; store.set("token", v);
+  $("#saveTokenBtn").disabled = true; $("#saveTokenBtn").textContent = "test…";
+  try {
+    const u = await api("/user");
+    state.login = u.login; store.set("login", u.login);
+    toast("connecté", "@" + u.login, "ok");
+    await syncAll();
+  } catch (err) {
+    state.apiOk = false;
+    toast("token refusé", err.message, "err", 6000);
+  } finally {
+    $("#saveTokenBtn").disabled = false; $("#saveTokenBtn").textContent = "connexion";
+    paintLeds(); fillSettings();
+  }
+});
+$("#clearTokenBtn").addEventListener("click", () => {
+  state.token = ""; state.login = ""; state.apiOk = false;
+  store.del("token"); store.del("login");
+  toast("token effacé", "session locale nettoyée", "info");
+  paintLeds(); fillSettings(); renderSecrets(); renderVars();
+});
+$("#testTokenBtn").addEventListener("click", async () => {
+  if ($("#tokenInput").value.trim()) { $("#saveTokenBtn").click(); return; }
+  try { const u = await api("/user"); toast("token valide", "@" + u.login, "ok"); }
+  catch (err) { toast("test échoué", err.message, "err"); }
+  paintLeds(); fillSettings();
+});
+$("#saveTargetBtn").addEventListener("click", async () => {
+  const o = $("#ownerInput").value.trim(), r = $("#repoInput").value.trim(), w = $("#wfInput").value.trim();
+  if (!o || !r) return toast("cible invalide", "owner et repo requis", "err");
+  state.owner = o; state.repo = r; state.wf = w || DEFAULTS.wf;
+  store.set("owner", o); store.set("repo", r); store.set("wf", state.wf);
+  state.pubKey = null;
+  toast("cible appliquée", `${o}/${r} · ${state.wf}`, "ok");
+  fillSettings(); syncAll();
+});
+$("#resetBtn").addEventListener("click", async e => {
+  const btn = e.target;
+  if (btn.dataset.armed !== "1") {
+    btn.dataset.armed = "1"; btn.textContent = "confirmer — vide tout";
+    setTimeout(() => { if (btn.isConnected) { btn.dataset.armed = ""; btn.textContent = "vider le stockage local"; } }, 4000);
+    return;
+  }
+  ["token", "owner", "repo", "wf", "login", "pers"].forEach(store.del);
+  state.token = ""; state.login = ""; state.apiOk = false; state.owner = DEFAULTS.owner;
+  state.repo = DEFAULTS.repo; state.wf = DEFAULTS.wf; state.pubKey = null;
+  toast("stockage vidé", "tout est reparti de zéro", "info");
+  paintLeds(); fillSettings(); renderSecrets(); renderVars();
+});
+
+/* ---------- synchro globale ---------- */
+async function syncAll() {
+  if (!state.token) { paintLeds(); fillSettings(); renderSecrets(); renderVars(); return; }
+  const pill = $("#syncPill");
+  pill.className = "pill live"; pill.textContent = "synchro…";
+  const errs = [];
+  try { const u = await api("/user"); state.login = u.login; store.set("login", u.login); }
+  catch (e) { errs.push("identité: " + e.message); }
+  try { await fetchPubKey(); } catch (e) { errs.push("clé publique: " + e.message); }
+  try { await loadSecrets(); } catch (e) { errs.push("secrets: " + e.message); }
+  try { await loadVars(); } catch (e) { errs.push("variables: " + e.message); }
+  try {
+    const d = await api(`${repoPath()}/actions/runs?per_page=25`);
+    state.runs = d.workflow_runs || [];
+    state.activeRun = state.runs.find(r => ["in_progress", "queued", "requested"].includes(r.status)) || null;
+    renderRuns();
+  } catch (e) { errs.push("runs: " + e.message); }
+
+  state.apiOk = errs.length === 0;
+  state.lastSync = Date.now();
+  store.set("lastSync", state.lastSync);
+  pill.className = "pill " + (state.apiOk ? "ok" : "live");
+  pill.textContent = state.apiOk ? "à jour · " + new Date(state.lastSync).toLocaleTimeString("fr-FR", { hour12: false }) : errs.length + " erreur(s)";
+  paintLeds(); paintHero(); fillSettings(); renderSecrets(); renderVars();
+  if (errs.length) toast("synchro partielle", errs.join(" · "), "err", 7000);
+  else toast("synchro ok", `${state.secrets.length} secrets · ${state.vars.length} variables · ${state.runs.length} runs`, "ok", 3000);
+}
+$("#syncBtn").addEventListener("click", syncAll);
+
+/* ---------- boucle ---------- */
+function loop() {
+  const r = state.activeRun;
+  if (r) {
+    const el = Date.now() - new Date(r.run_started_at || r.created_at).getTime();
+    $("#runElapsed").textContent = fmtDur(el) + " écoulées";
+    $("#runMeta").textContent = `run #${r.run_number} · ${r.event} · ${r.head_branch || ""}`;
+    if (state.view === "etat") paintBadge();
+  } else {
+    $("#runElapsed").textContent = "aucun run en cours";
+    $("#runMeta").textContent = "cron · toutes les heures";
+  }
+}
+setInterval(loop, 1000);
+
+let refreshTick = 0;
+setInterval(() => {
+  if (document.hidden || !state.token || !state.apiOk) return;
+  if (++refreshTick % 45 === 0) { loadRuns(true); loadSecrets().then(renderSecrets).catch(() => {}); loadVars().then(() => { renderVars(); paintLeds(); }).catch(() => {}); }
+}, 1000);
+
+document.addEventListener("visibilitychange", () => { if (!document.hidden && state.token) loadRuns(true); });
+
+/* ---------- init ---------- */
+(async function init() {
+  const ls = store.get("lastSync");
+  if (ls) {
+    state.lastSync = ls;
+    const p = $("#syncPill");
+    p.className = "pill ok";
+    p.textContent = "à jour · " + new Date(ls).toLocaleTimeString("fr-FR", { hour12: false });
+  }
+  fillSettings(); paintLeds(); renderSecrets(); renderVars(); renderRuns(); paintHero(); loop();
+  if (!state.token) { toast("aucun token", "05 · réglages pour connecter le repo", "info", 6000); return; }
+  await syncAll();
+})();
+</script>
+</body>
+</html>
